@@ -120,7 +120,7 @@ jobs:
           	  Hide memory mappings and /proc/[pid]/maps entries.
 
           endmenu
-KEOF
+          KEOF
           grep -c "config KSU_SUSFS" drivers/kernelsu/Kconfig
           make O=out ARCH=arm64 LLVM=1 raphael_defconfig
           ./scripts/config --file out/.config -d LTO_CLANG_THIN -e LTO_NONE -d SND_SOC_TFA98XX -e QCOM_KGSL_UPSTREAM --set-str EXTRA_FIRMWARE "" -e KSU_SUSFS -e KSU_SUSFS_SUS_PATH -e KSU_SUSFS_SUS_MOUNT -e KSU_SUSFS_SUS_KSTAT -e KSU_SUSFS_SPOOF_UNAME -e KSU_SUSFS_ENABLE_LOG -e KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG -e KSU_SUSFS_OPEN_REDIRECT -e KSU_SUSFS_SUS_MAP
@@ -144,27 +144,27 @@ KEOF
           grep -n "^KSU_KERNEL_DIR :=" drivers/kernelsu/Kbuild
           if [ ! -f drivers/kernelsu/preinit/runner/runner.c ]; then echo "runner.c missing -> disable preinit"; sed -i "s|^KSU_UAPI_INC := .*|KSU_UAPI_INC := /nonexistent|" drivers/kernelsu/Kbuild; fi
           ls -l drivers/kernelsu/preinit/runner/runner.c
-
           # SUSFS core (fs/susfs.c) was written against the OEM kernelsu: supply the
           # three symbols it expects so it links against SukiSU (weak, safe fallbacks).
           python3 -c '
-p="fs/susfs.c";s=open(p).read()
-a="extern bool susfs_is_current_ksu_domain(void);"
-b="__attribute__((weak)) bool susfs_is_current_ksu_domain(void) { return false; }"
-c="extern void setup_selinux(const char *domain, struct cred *cred);"
-d="__attribute__((weak)) void setup_selinux(const char *domain, struct cred *cred) { (void)domain; (void)cred; }"
-e="extern struct cred *ksu_cred;"
-f="extern struct cred init_cred;\n__attribute__((weak)) struct cred *ksu_cred = &init_cred;"
-n=[s.count(a),s.count(c),s.count(e)]
-s=s.replace(a,b).replace(c,d).replace(e,f)
-s+="\nstatic int __init susfs_autostart(void) { susfs_init(); return 0; }\nlate_initcall(susfs_autostart);\n"
-open(p,"w").write(s)
-print("susfs glue applied",n)'
-          grep -n "susfs_autostart\|weak" fs/susfs.c | head
+          p="fs/susfs.c";s=open(p).read()
+          a="extern bool susfs_is_current_ksu_domain(void);"
+          b="__attribute__((weak)) bool susfs_is_current_ksu_domain(void) { return false; }"
+          c="extern void setup_selinux(const char *domain, struct cred *cred);"
+          d="__attribute__((weak)) void setup_selinux(const char *domain, struct cred *cred) { (void)domain; (void)cred; }"
+          e="extern struct cred *ksu_cred;"
+          f="extern struct cred init_cred;\n__attribute__((weak)) struct cred *ksu_cred = &init_cred;"
+          n=[s.count(a),s.count(c),s.count(e)]
+          s=s.replace(a,b).replace(c,d).replace(e,f)
+          s+="\nstatic int __init susfs_autostart(void) { susfs_init(); return 0; }\nlate_initcall(susfs_autostart);\n"
+          open(p,"w").write(s)
+          print("susfs glue applied",n)'
+          grep -n "susfs_autostart" fs/susfs.c | head -3
           echo "=== preflight: kernelsu objects + susfs core ==="
           make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC" -j$(nproc) drivers/kernelsu/
           make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC" -j$(nproc) fs/susfs.o
           ls -l out/fs/susfs.o
+          test -f out/fs/susfs.o && echo "susfs.o built" || (echo "susfs.o MISSING" && exit 1)
           echo "=== full build ==="
           make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC" -j$(nproc) Image
       - name: pack
