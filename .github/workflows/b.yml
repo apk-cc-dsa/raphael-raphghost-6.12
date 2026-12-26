@@ -162,8 +162,13 @@ jobs:
           grep -n "susfs_autostart" fs/susfs.c | head -3
           echo "=== preflight: kernelsu objects + susfs core ==="
           make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC -Wno-error" -j$(nproc) drivers/kernelsu/
-          make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC -Wno-error" -j$(nproc) fs/susfs.o
-          ls -l out/fs/susfs.o
+          rc=0
+          make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC -Wno-error" -j$(nproc) fs/susfs.o > /tmp/susfs.log 2>&1 || rc=$?
+          echo "=== susfs compile rc=$rc ==="
+          grep -nE "error:|undeclared|undefined|No such" /tmp/susfs.log | head -40
+          echo "=== tail of susfs log ==="
+          tail -5 /tmp/susfs.log
+          test $rc -eq 0
           test -f out/fs/susfs.o && echo "susfs.o built" || (echo "susfs.o MISSING" && exit 1)
           echo "=== full build ==="
           make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC -Wno-error" -j$(nproc) Image
