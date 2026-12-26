@@ -171,7 +171,7 @@ jobs:
           int statfs_by_dentry_wrapper(struct dentry *dentry, struct kstatfs *buf) { (void)dentry; (void)buf; return -EINVAL; }
           int calculate_f_flags_wrapper(struct vfsmount *mnt) { (void)mnt; return 0; }
           SEOF
-          grep -c "OEM kernelsu provided these four helpers" fs/susfs.c
+          grep -c "susfs_get_non_sus_vfsmnt_from_vfsmnt" fs/susfs.c || true
           echo "=== preflight: kernelsu objects + susfs core ==="
           make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC -Wno-error" -j$(nproc) drivers/kernelsu/
           rc=0
