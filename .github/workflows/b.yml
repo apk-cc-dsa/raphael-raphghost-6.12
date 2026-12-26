@@ -38,7 +38,8 @@ jobs:
             [ -f "$K/$h" ] || { echo "MISSING $K/$h"; exit 1; }
           done
           rm -rf drivers/kernelsu
-          ln -s ../KernelSU/kernel drivers/kernelsu
+          cp -a KernelSU/kernel drivers/kernelsu
+          ls drivers/kernelsu | head -20
       - name: build
         run: |
           make O=out ARCH=arm64 LLVM=1 raphael_defconfig
