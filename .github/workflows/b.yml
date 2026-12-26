@@ -50,7 +50,7 @@ jobs:
           KSU=$PWD/KernelSU/kernel
           make O=out ARCH=arm64 LLVM=1 olddefconfig
           echo "=== generate selinux genhdrs (flask.h) ==="
-          make O=out ARCH=arm64 LLVM=1 security/selinux/flask.h
+          make O=out ARCH=arm64 LLVM=1 security/selinux/
           ls -l out/security/selinux/flask.h out/security/selinux/av_permissions.h
           INC="-I$KSU -I$KSU/include -I$PWD/out/security/selinux -I$PWD/security/selinux/include"
           echo "=== preflight: kernelsu objects only ==="
