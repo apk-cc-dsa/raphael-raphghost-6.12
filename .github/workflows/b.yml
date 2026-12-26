@@ -164,6 +164,14 @@ jobs:
           printf '%s\n' '#include <linux/vmalloc.h>' '#include <linux/string.h>' '#include <linux/sched.h>' '#include <linux/dcache.h>' '#include <linux/path.h>' '#include <linux/mm.h>' > /tmp/susfs_inc.h
           cat /tmp/susfs_inc.h fs/susfs.c > /tmp/susfs_new.c && mv /tmp/susfs_new.c fs/susfs.c
           sed -n '1,8p' fs/susfs.c
+          # the OEM kernelsu provided these four helpers; SukiSU does not.
+          cat >> fs/susfs.c <<'SEOF'
+          int susfs_get_non_sus_mnt_id_from_mnt(struct mount *orig_mnt) { return orig_mnt ? orig_mnt->mnt_id : 0; }
+          struct vfsmount *susfs_get_non_sus_vfsmnt_from_vfsmnt(struct vfsmount *vfsmnt) { return vfsmnt; }
+          int statfs_by_dentry_wrapper(struct dentry *dentry, struct kstatfs *buf) { (void)dentry; (void)buf; return -EINVAL; }
+          int calculate_f_flags_wrapper(struct vfsmount *mnt) { (void)mnt; return 0; }
+          SEOF
+          grep -c "OEM kernelsu provided these four helpers" fs/susfs.c
           echo "=== preflight: kernelsu objects + susfs core ==="
           make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC -Wno-error" -j$(nproc) drivers/kernelsu/
           rc=0
