@@ -22,22 +22,21 @@ jobs:
           rm -rf KernelSU
           git clone --depth 1 https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git KernelSU
           cd KernelSU
-          git fetch --depth 1 origin tag v3.0.1 >/dev/null 2>&1 && git checkout -q v3.0.1 && echo "pinned v3.0.1" || echo "tag miss, keep branch"
+          git fetch --depth 1 origin tag v3.0.1 >/dev/null 2>&1 && git checkout -q v3.0.1 && echo "pinned to v3.0.1" || echo "v3.0.1 tag unavailable, keep branch"
           git log --oneline -1
           cd ..
           K=KernelSU/kernel
+          # flatten headers to the layout the sources expect:
+          #   "klog.h"/"ksu.h"  -> $K/
+          #   "uapi/xxx.h"      -> $K/uapi/
+          cp -f $K/include/*.h $K/ 2>/dev/null || true
+          mkdir -p $K/uapi
+          cp -f KernelSU/uapi/*.h $K/uapi/
           ls $K
-          ls $K/include
-          KH=$(find $K -name klog.h | head -1)
-          AP=$(find $K -name app_profile.h | head -1)
-          echo "klog=$KH app_profile=$AP"
-          if [ -n "$KH" ] && [ ! -e $K/klog.h ]; then ln -s "$(realpath --relative-to=$K "$(dirname "$KH")")/klog.h" $K/klog.h; fi
-          if [ -n "$AP" ] && [ ! -e $K/uapi ]; then ln -s "$(realpath --relative-to=$K "$(dirname "$AP")")" $K/uapi; fi
-          for h in ksu.h arch.h util.h kernel_compat.h; do
-            if [ -f $K/include/$h ] && [ ! -e $K/$h ]; then ln -s include/$h $K/$h; fi
+          ls $K/uapi
+          for h in ksu.h klog.h arch.h util.h kernel_compat.h uapi/app_profile.h uapi/feature.h uapi/sulog.h uapi/supercall.h; do
+            [ -f "$K/$h" ] || { echo "MISSING $K/$h"; exit 1; }
           done
-          ls -l $K/ksu.h $K/klog.h $K/uapi
-          if [ ! -e $K/ksu.h ] || [ ! -e $K/klog.h ] || [ ! -e $K/uapi/app_profile.h ]; then echo "nova headers incomplete"; exit 1; fi
           rm -rf drivers/kernelsu
           ln -s ../KernelSU/kernel drivers/kernelsu
       - name: build
@@ -49,6 +48,12 @@ jobs:
           grep -n "qcom_scm_set_gpu_smmu_aperture" drivers/gpu/msm-kgsl/kgsl_iommu.c
           KSU=$PWD/KernelSU/kernel
           make O=out ARCH=arm64 LLVM=1 olddefconfig
+          echo "=== preflight: kernelsu objects only ==="
+          make O=out ARCH=arm64 LLVM=1 KCFLAGS="-I$KSU -I$KSU/include" -j$(nproc) \
+            drivers/kernelsu/core/init.o drivers/kernelsu/feature/sulog.o \
+            drivers/kernelsu/feature/mount_hide.o drivers/kernelsu/feature/kernel_umount.o \
+            drivers/kernelsu/manager/throne_tracker.o 2>&1 | tail -40
+          echo "=== full build ==="
           make O=out ARCH=arm64 LLVM=1 KCFLAGS="-I$KSU -I$KSU/include" -j$(nproc) Image
       - name: pack
         run: |
