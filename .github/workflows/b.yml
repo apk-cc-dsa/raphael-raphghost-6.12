@@ -19,7 +19,21 @@ jobs:
       - name: nova
         run: |
           export GIT_SSL_NO_VERIFY=1
+          rm -rf KernelSU
           git clone --depth 1 https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git KernelSU
+          cd KernelSU
+          git fetch --depth 1 origin tag v3.0.1 >/dev/null 2>&1 && git checkout -q v3.0.1 && echo "pinned to v3.0.1" || echo "v3.0.1 tag unavailable, keep branch"
+          git log --oneline -1
+          cd ..
+          K=KernelSU/kernel
+          ls $K
+          KH=$(find $K -name klog.h | head -1)
+          AP=$(find $K -name app_profile.h | head -1)
+          echo "klog=$KH app_profile=$AP"
+          if [ -n "$KH" ] && [ ! -e $K/klog.h ]; then ln -s "$(realpath --relative-to=$K "$(dirname "$KH")")/klog.h" $K/klog.h; fi
+          if [ -n "$AP" ] && [ ! -e $K/uapi ]; then ln -s "$(realpath --relative-to=$K "$(dirname "$AP")")" $K/uapi; fi
+          ls -ld $K/klog.h $K/uapi
+          if [ ! -e $K/klog.h ] || [ ! -e $K/uapi/app_profile.h ]; then echo "nova headers incomplete"; exit 1; fi
           rm -rf drivers/kernelsu
           ln -s ../KernelSU/kernel drivers/kernelsu
       - name: build
