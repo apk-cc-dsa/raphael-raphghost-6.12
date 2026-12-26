@@ -1,0 +1,43 @@
+name: nova
+on: workflow_dispatch
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq bc bison flex libssl-dev libelf-dev zip unzip
+      - name: tc
+        run: |
+          mkdir -p $HOME/tc && cd $HOME/tc
+          curl -fsSL -o c.tgz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz"
+          tar xf c.tgz
+          echo "$HOME/tc/bin" >> $GITHUB_PATH
+      - name: nova
+        run: |
+          export GIT_SSL_NO_VERIFY=1
+          git clone --depth 1 https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git KernelSU
+          rm -rf drivers/kernelsu
+          ln -s ../KernelSU/kernel drivers/kernelsu
+      - name: build
+        run: |
+          make O=out ARCH=arm64 LLVM=1 raphael_defconfig
+          ./scripts/config --file out/.config -d LTO_CLANG_THIN -e LTO_NONE
+          make O=out ARCH=arm64 LLVM=1 olddefconfig
+          make O=out ARCH=arm64 LLVM=1 -j$(nproc)
+      - name: pack
+        run: |
+          curl -fsSL -o tpl.zip "https://aka.doubaocdn.com/s/QzCGHQVtIm"
+          mkdir tpl && cd tpl && unzip -q ../tpl.zip
+          gzip -9 -c ../out/arch/arm64/boot/Image > Image.gz
+          rm -f ../nova-ak3.zip
+          zip -qr ../nova-ak3.zip .
+          cd ..
+          unzip -l nova-ak3.zip | tail -6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nova-ak3
+          path: nova-ak3.zip
