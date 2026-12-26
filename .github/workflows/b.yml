@@ -58,8 +58,13 @@ jobs:
           INC="-I$KSU -I$KSU/include -I$PWD/out/security/selinux -I$PWD/security/selinux/include"
           python3 -c "p='drivers/kernelsu/selinux/sepolicy.c';s=open(p).read();a='#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)\n    // https://android-review';b='#if defined(POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE)\n    // https://android-review';n=s.count(a);s=s.replace(a,b);open(p,'w').write(s);print('patched',n)"
           grep -n "POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE" drivers/kernelsu/selinux/sepolicy.c
-          python3 -c 'p="drivers/kernelsu/Kbuild";s=open(p).read();n=s.count("KSU_KERNEL_DIR := $(src)");s=s.replace("KSU_KERNEL_DIR := $(src)","KSU_KERNEL_DIR := $(srctree)/$(src)");open(p,"w").write(s);print("kbuild patched",n)'
-          grep -n "KSU_KERNEL_DIR :=" drivers/kernelsu/Kbuild
+          # pin KSU_KERNEL_DIR to the real absolute source path: srctree is relative
+          # under O=out, so any relative prefix makes the preinit/runner.elf rule miss.
+          KSUDIR="$PWD/drivers/kernelsu"
+          sed -i "s|^KSU_KERNEL_DIR := .*|KSU_KERNEL_DIR := ${KSUDIR}|" drivers/kernelsu/Kbuild
+          grep -n "^KSU_KERNEL_DIR :=" drivers/kernelsu/Kbuild
+          if [ ! -f drivers/kernelsu/preinit/runner/runner.c ]; then echo "runner.c missing -> disable preinit"; sed -i "s|^KSU_UAPI_INC := .*|KSU_UAPI_INC := /nonexistent|" drivers/kernelsu/Kbuild; fi
+          ls -l drivers/kernelsu/preinit/runner/runner.c
           echo "=== preflight: all kernelsu objects ==="
           make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC" -j$(nproc) drivers/kernelsu/
           echo "=== full build ==="
