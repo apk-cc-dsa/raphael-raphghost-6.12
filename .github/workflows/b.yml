@@ -25,7 +25,7 @@ jobs:
       - name: build
         run: |
           make O=out ARCH=arm64 LLVM=1 raphael_defconfig
-          ./scripts/config --file out/.config -d LTO_CLANG_THIN -e LTO_NONE -d SND_SOC_TFA98XX
+          ./scripts/config --file out/.config -d LTO_CLANG_THIN -e LTO_NONE -d SND_SOC_TFA98XX -e QCOM_KGSL_UPSTREAM --set-str EXTRA_FIRMWARE ""
           sed -i '/snd-soc-tfa98xx.o/d' sound/soc/codecs/Makefile
           make O=out ARCH=arm64 LLVM=1 olddefconfig
           make O=out ARCH=arm64 LLVM=1 -j$(nproc) Image
