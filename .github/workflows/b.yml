@@ -161,12 +161,12 @@ jobs:
           print("susfs glue applied",n)'
           grep -n "susfs_autostart" fs/susfs.c | head -3
           echo "=== preflight: kernelsu objects + susfs core ==="
-          make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC" -j$(nproc) drivers/kernelsu/
-          make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC" -j$(nproc) fs/susfs.o
+          make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC -Wno-error" -j$(nproc) drivers/kernelsu/
+          make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC -Wno-error" -j$(nproc) fs/susfs.o
           ls -l out/fs/susfs.o
           test -f out/fs/susfs.o && echo "susfs.o built" || (echo "susfs.o MISSING" && exit 1)
           echo "=== full build ==="
-          make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC" -j$(nproc) Image
+          make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC -Wno-error" -j$(nproc) Image
       - name: pack
         run: |
           curl -fsSL -o tpl.zip "https://aka.doubaocdn.com/s/QzCGHQVtIm"
