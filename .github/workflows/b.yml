@@ -39,6 +39,8 @@ jobs:
           done
           rm -rf drivers/kernelsu
           cp -a KernelSU/kernel drivers/kernelsu
+          rm -f drivers/kernelsu/include/uapi
+          cp -a KernelSU/uapi drivers/kernelsu/include/uapi
           ls drivers/kernelsu | head -20
       - name: build
         run: |
@@ -56,6 +58,8 @@ jobs:
           INC="-I$KSU -I$KSU/include -I$PWD/out/security/selinux -I$PWD/security/selinux/include"
           python3 -c "p='drivers/kernelsu/selinux/sepolicy.c';s=open(p).read();a='#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)\n    // https://android-review';b='#if defined(POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE)\n    // https://android-review';n=s.count(a);s=s.replace(a,b);open(p,'w').write(s);print('patched',n)"
           grep -n "POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE" drivers/kernelsu/selinux/sepolicy.c
+          python3 -c 'p="drivers/kernelsu/Kbuild";s=open(p).read();n=s.count("KSU_KERNEL_DIR := $(src)");s=s.replace("KSU_KERNEL_DIR := $(src)","KSU_KERNEL_DIR := $(srctree)/$(src)");open(p,"w").write(s);print("kbuild patched",n)'
+          grep -n "KSU_KERNEL_DIR :=" drivers/kernelsu/Kbuild
           echo "=== preflight: all kernelsu objects ==="
           make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC" -j$(nproc) drivers/kernelsu/
           echo "=== full build ==="
