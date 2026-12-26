@@ -46,15 +46,20 @@ jobs:
           sed -i '/snd-soc-tfa98xx.o/d' sound/soc/codecs/Makefile
           python3 -c "p='drivers/gpu/msm-kgsl/kgsl_iommu.c';s=open(p).read();t='static int _kgsl_set_smmu_aperture(u32 num_context_bank)';st='static int qcom_scm_set_gpu_smmu_aperture(u32 cb){return 0;}\n';s=s.replace(t,st+t,1);open(p,'w').write(s)"
           grep -n "qcom_scm_set_gpu_smmu_aperture" drivers/gpu/msm-kgsl/kgsl_iommu.c
+          set -e
           KSU=$PWD/KernelSU/kernel
           make O=out ARCH=arm64 LLVM=1 olddefconfig
+          echo "=== generate selinux genhdrs (flask.h) ==="
+          make O=out ARCH=arm64 LLVM=1 security/selinux/flask.h
+          ls -l out/security/selinux/flask.h out/security/selinux/av_permissions.h
+          INC="-I$KSU -I$KSU/include -I$PWD/out/security/selinux -I$PWD/security/selinux/include"
           echo "=== preflight: kernelsu objects only ==="
-          make O=out ARCH=arm64 LLVM=1 KCFLAGS="-I$KSU -I$KSU/include" -j$(nproc) \
+          make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC" -j$(nproc) \
             drivers/kernelsu/core/init.o drivers/kernelsu/feature/sulog.o \
             drivers/kernelsu/feature/mount_hide.o drivers/kernelsu/feature/kernel_umount.o \
-            drivers/kernelsu/manager/throne_tracker.o 2>&1 | tail -40
+            drivers/kernelsu/manager/throne_tracker.o
           echo "=== full build ==="
-          make O=out ARCH=arm64 LLVM=1 KCFLAGS="-I$KSU -I$KSU/include" -j$(nproc) Image
+          make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC" -j$(nproc) Image
       - name: pack
         run: |
           curl -fsSL -o tpl.zip "https://aka.doubaocdn.com/s/QzCGHQVtIm"
