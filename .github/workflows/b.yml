@@ -27,6 +27,8 @@ jobs:
           make O=out ARCH=arm64 LLVM=1 raphael_defconfig
           ./scripts/config --file out/.config -d LTO_CLANG_THIN -e LTO_NONE -d SND_SOC_TFA98XX -e QCOM_KGSL_UPSTREAM --set-str EXTRA_FIRMWARE ""
           sed -i '/snd-soc-tfa98xx.o/d' sound/soc/codecs/Makefile
+          python3 -c "p='drivers/gpu/msm-kgsl/kgsl_iommu.c';s=open(p).read();t='static int _kgsl_set_smmu_aperture(u32 num_context_bank)';st='static int qcom_scm_set_gpu_smmu_aperture(u32 cb){return 0;}\n';s=s.replace(t,st+t,1);open(p,'w').write(s)"
+          grep -n "qcom_scm_set_gpu_smmu_aperture" drivers/gpu/msm-kgsl/kgsl_iommu.c
           make O=out ARCH=arm64 LLVM=1 olddefconfig
           make O=out ARCH=arm64 LLVM=1 -j$(nproc) Image
       - name: pack
