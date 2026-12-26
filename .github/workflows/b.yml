@@ -22,18 +22,22 @@ jobs:
           rm -rf KernelSU
           git clone --depth 1 https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git KernelSU
           cd KernelSU
-          git fetch --depth 1 origin tag v3.0.1 >/dev/null 2>&1 && git checkout -q v3.0.1 && echo "pinned to v3.0.1" || echo "v3.0.1 tag unavailable, keep branch"
+          git fetch --depth 1 origin tag v3.0.1 >/dev/null 2>&1 && git checkout -q v3.0.1 && echo "pinned v3.0.1" || echo "tag miss, keep branch"
           git log --oneline -1
           cd ..
           K=KernelSU/kernel
           ls $K
+          ls $K/include
           KH=$(find $K -name klog.h | head -1)
           AP=$(find $K -name app_profile.h | head -1)
           echo "klog=$KH app_profile=$AP"
           if [ -n "$KH" ] && [ ! -e $K/klog.h ]; then ln -s "$(realpath --relative-to=$K "$(dirname "$KH")")/klog.h" $K/klog.h; fi
           if [ -n "$AP" ] && [ ! -e $K/uapi ]; then ln -s "$(realpath --relative-to=$K "$(dirname "$AP")")" $K/uapi; fi
-          ls -ld $K/klog.h $K/uapi
-          if [ ! -e $K/klog.h ] || [ ! -e $K/uapi/app_profile.h ]; then echo "nova headers incomplete"; exit 1; fi
+          for h in ksu.h arch.h util.h kernel_compat.h; do
+            if [ -f $K/include/$h ] && [ ! -e $K/$h ]; then ln -s include/$h $K/$h; fi
+          done
+          ls -l $K/ksu.h $K/klog.h $K/uapi
+          if [ ! -e $K/ksu.h ] || [ ! -e $K/klog.h ] || [ ! -e $K/uapi/app_profile.h ]; then echo "nova headers incomplete"; exit 1; fi
           rm -rf drivers/kernelsu
           ln -s ../KernelSU/kernel drivers/kernelsu
       - name: build
@@ -43,8 +47,9 @@ jobs:
           sed -i '/snd-soc-tfa98xx.o/d' sound/soc/codecs/Makefile
           python3 -c "p='drivers/gpu/msm-kgsl/kgsl_iommu.c';s=open(p).read();t='static int _kgsl_set_smmu_aperture(u32 num_context_bank)';st='static int qcom_scm_set_gpu_smmu_aperture(u32 cb){return 0;}\n';s=s.replace(t,st+t,1);open(p,'w').write(s)"
           grep -n "qcom_scm_set_gpu_smmu_aperture" drivers/gpu/msm-kgsl/kgsl_iommu.c
+          KSU=$PWD/KernelSU/kernel
           make O=out ARCH=arm64 LLVM=1 olddefconfig
-          make O=out ARCH=arm64 LLVM=1 -j$(nproc) Image
+          make O=out ARCH=arm64 LLVM=1 KCFLAGS="-I$KSU -I$KSU/include" -j$(nproc) Image
       - name: pack
         run: |
           curl -fsSL -o tpl.zip "https://aka.doubaocdn.com/s/QzCGHQVtIm"
