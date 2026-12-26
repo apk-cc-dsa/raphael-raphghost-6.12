@@ -160,6 +160,10 @@ jobs:
           open(p,"w").write(s)
           print("susfs glue applied",n)'
           grep -n "susfs_autostart" fs/susfs.c | head -3
+          # susfs.c is missing a few includes for the vmalloc/kthread helpers it uses
+          printf '%s\n' '#include <linux/vmalloc.h>' '#include <linux/string.h>' '#include <linux/sched.h>' '#include <linux/dcache.h>' '#include <linux/path.h>' '#include <linux/mm.h>' > /tmp/susfs_inc.h
+          cat /tmp/susfs_inc.h fs/susfs.c > /tmp/susfs_new.c && mv /tmp/susfs_new.c fs/susfs.c
+          sed -n '1,8p' fs/susfs.c
           echo "=== preflight: kernelsu objects + susfs core ==="
           make O=out ARCH=arm64 LLVM=1 KCFLAGS="$INC -Wno-error" -j$(nproc) drivers/kernelsu/
           rc=0
