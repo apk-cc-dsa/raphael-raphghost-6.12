@@ -122,9 +122,20 @@ jobs:
           endmenu
           KEOF
           grep -c "config KSU_SUSFS" drivers/kernelsu/Kconfig
-          make O=out ARCH=arm64 LLVM=1 raphael_defconfig
-          ./scripts/config --file out/.config -d LTO_CLANG_THIN -e LTO_NONE -d SND_SOC_TFA98XX -e QCOM_KGSL_UPSTREAM --set-str EXTRA_FIRMWARE "" -e KSU_SUSFS -e KSU_SUSFS_SUS_PATH -e KSU_SUSFS_SUS_MOUNT -e KSU_SUSFS_SUS_KSTAT -e KSU_SUSFS_SPOOF_UNAME -e KSU_SUSFS_ENABLE_LOG -e KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG -e KSU_SUSFS_OPEN_REDIRECT -e KSU_SUSFS_SUS_MAP
+          # baseline = exact config of the *working* stock kernel, pulled from its
+          # Image IKCONFIG. raphael_defconfig is generic and drops ~159 OEM drivers
+          # (SDE panel, goodix touch, sdcardfs, ICNSS, SMB5 ...) -> bootloop.
+          curl -fsSL -o tpl0.zip "https://aka.doubaocdn.com/s/QzCGHQVtIm"
+          rm -rf tpl0 && mkdir tpl0 && cd tpl0 && unzip -q ../tpl0.zip Image.gz && gzip -dc Image.gz > Image && cd ..
+          python3 -c "import gzip;d=open('tpl0/Image','rb').read();i=d.find(b'IKCFG_ST');j=d.find(b'IKCFG_ED',i);assert i>0 and j>i,'no ikconfig';c=gzip.decompress(d[i+8:j]);open('/tmp/stock.config','wb').write(c);print('stock config bytes',len(c))"
+          mkdir -p out && cp /tmp/stock.config out/.config
+          make O=out ARCH=arm64 LLVM=1 olddefconfig
+          ./scripts/config --file out/.config -d DEBUG_INFO -d DEBUG_INFO_BTF -d DEBUG_INFO_DWARF5 -d DEBUG_INFO_COMPRESSED_ZSTD -d DEBUG_INFO_REDUCED -d LTO_CLANG_THIN -e LTO_NONE -d SND_SOC_TFA98XX -e KSU_SUSFS -e KSU_SUSFS_SUS_PATH -e KSU_SUSFS_SUS_MOUNT -e KSU_SUSFS_SUS_KSTAT -e KSU_SUSFS_SPOOF_UNAME -e KSU_SUSFS_ENABLE_LOG -e KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS -e KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG -e KSU_SUSFS_OPEN_REDIRECT -e KSU_SUSFS_SUS_MAP
           grep -E "^CONFIG_KSU_SUSFS" out/.config || (echo "SUSFS config dropped" && exit 1)
+          if ls firmware/raphael/goodix_gt9886_*_f11.bin >/dev/null 2>&1; then echo "goodix fw present, keep EXTRA_FIRMWARE"; else echo "goodix fw missing -> drop EXTRA_FIRMWARE"; ./scripts/config --file out/.config --set-str EXTRA_FIRMWARE ""; fi
+          for s in CONFIG_SDCARD_FS CONFIG_DRM_QCOM_SDE CONFIG_DRM_PANEL_SAMSUNG_EA8076 CONFIG_TOUCHSCREEN_GOODIX_GTX8 CONFIG_ICNSS2 CONFIG_QPNP_SMB5 CONFIG_QCOM_KGSL CONFIG_MSM_VIDC_V4L2 CONFIG_KSU; do grep -q "^$s=y$" out/.config || { echo "GUARD MISSING $s"; exit 1; }; done
+          grep -q '^CONFIG_LOCALVERSION="-Zundamon-Extreme-v1.0-beta1-fix"$' out/.config || { echo "LOCALVERSION drift"; exit 1; }
+          echo "=y count: $(grep -c '=y$' out/.config)"
           sed -i '/snd-soc-tfa98xx.o/d' sound/soc/codecs/Makefile
           python3 -c "p='drivers/gpu/msm-kgsl/kgsl_iommu.c';s=open(p).read();t='static int _kgsl_set_smmu_aperture(u32 num_context_bank)';st='static int qcom_scm_set_gpu_smmu_aperture(u32 cb){return 0;}\n';s=s.replace(t,st+t,1);open(p,'w').write(s)"
           grep -n "qcom_scm_set_gpu_smmu_aperture" drivers/gpu/msm-kgsl/kgsl_iommu.c
